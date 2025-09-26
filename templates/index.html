@@ -1,0 +1,1017 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Data - Scheduling App{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body py-2">
+                <div id="upload-section">
+                    <form id="upload-form" enctype="multipart/form-data" class="row align-items-end">
+                        <div class="col-md-6">
+                            <label for="file" class="form-label small">Select Excel or CSV file:</label>
+                            <input type="file" class="form-control form-control-sm" id="file" name="file" accept=".csv,.xlsx,.xls" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i class="bi bi-upload me-1"></i>
+                                Upload
+                            </button>
+                            {% if existing_data %}
+                            <button type="button" class="btn btn-outline-secondary btn-sm ms-1" id="clear-data-btn">
+                                <i class="bi bi-x me-1"></i>
+                                Clear
+                            </button>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-3 text-end">
+                            <small class="text-muted">CSV, Excel (.xlsx, .xls)</small>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="loading" class="loading text-center py-2">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <span class="ms-2">Processing file...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="data-section" class="row mt-2" style="display: none;">
+    <div class="col-9">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <h6 class="mb-0">
+                    <i class="bi bi-table me-2"></i>
+                    Data Overview
+                    <span id="filename-display" class="badge bg-secondary ms-2"></span>
+                </h6>
+                <div class="d-flex align-items-center">
+                    <span id="selection-info" class="text-muted me-3 small">0 rows selected</span>
+                    <span id="row-info" class="text-info me-3 small"></span>
+                    <button id="load-more" class="btn btn-outline-info btn-sm me-2" style="display: none;">
+                        <i class="bi bi-plus-circle"></i> Load More
+                    </button>
+                    <button id="select-all" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-check-square"></i> All
+                    </button>
+                    <button id="clear-selection" class="btn btn-outline-secondary btn-sm ms-1">
+                        <i class="bi bi-square"></i> Clear
+                    </button>
+                    <button id="toggle-filters" class="btn btn-outline-info btn-sm ms-2">
+                        <i class="bi bi-funnel"></i> Filters
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <!-- Column Filters -->
+                <div id="column-filters" class="border-bottom p-2" style="display: none; background-color: #f8f9fa;">
+                    <div class="row g-2" id="filter-inputs">
+                        <!-- Filter inputs will be generated here -->
+                    </div>
+                    <div class="mt-2">
+                        <button id="apply-filters" class="btn btn-primary btn-sm me-2">
+                            <i class="bi bi-search"></i> Apply Filters
+                        </button>
+                        <button id="clear-filters" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-x-circle"></i> Clear All
+                        </button>
+                        <span id="filter-info" class="ms-3 small text-muted"></span>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="data-table" class="table table-striped table-hover compact-table mb-0">
+                        <thead class="sticky-header">
+                            <tr id="table-header"></tr>
+                        </thead>
+                        <tbody id="table-body" class="table-body-container"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-3">
+        <div class="card h-100">
+            <div class="card-header py-2">
+                <h6 class="mb-0">
+                    <i class="bi bi-calendar-plus me-2"></i>
+                    Create Schedule
+                </h6>
+            </div>
+            <div class="card-body">
+                <form id="schedule-form">
+                    <div class="mb-3">
+                        <label for="schedule-name" class="form-label small">Schedule Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="schedule-name" required maxlength="100">
+                        <div class="form-text">
+                            <span id="name-feedback" class="text-muted small">Enter a unique name for your schedule</span>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="schedule-description" class="form-label small">Description</label>
+                        <textarea class="form-control form-control-sm" id="schedule-description" rows="2"></textarea>
+                    </div>
+
+                    <div class="schedule-panel p-2 mb-3">
+                        <h6 class="mb-2 small">
+                            <i class="bi bi-list-check me-1"></i>
+                            Selected Items (<span id="selected-count">0</span>)
+                        </h6>
+                        <div id="selected-items">
+                            <p class="text-muted text-center mb-0 small">
+                                <i class="bi bi-arrow-left me-1"></i>
+                                Select rows from the table
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-success btn-sm" disabled id="create-schedule-btn">
+                            <i class="bi bi-save me-1"></i>
+                            Create Schedule
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* Additional styles for improved remove buttons */
+.schedule-item {
+    border: 1px solid #e9ecef;
+    border-radius: 0.25rem;
+    background-color: white;
+    margin-bottom: 8px;
+    padding: 8px;
+    font-size: 0.875rem;
+    transition: all 0.2s ease;
+}
+
+.schedule-item:hover {
+    background-color: #f8f9fa !important;
+    border-color: #dee2e6;
+}
+
+.remove-selected-item {
+    min-width: 24px !important;
+    min-height: 24px !important;
+    border-radius: 50% !important;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    opacity: 0.7;
+}
+
+.remove-selected-item:hover {
+    opacity: 1;
+    background-color: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: white !important;
+    transform: scale(1.1);
+}
+
+.remove-selected-item i {
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+/* Show remove buttons only on hover for cleaner look */
+.schedule-item .remove-selected-item {
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.schedule-item:hover .remove-selected-item {
+    opacity: 0.7;
+}
+
+.schedule-item:hover .remove-selected-item:hover {
+    opacity: 1;
+}
+
+/* Ensure proper spacing */
+.schedule-item .d-flex {
+    gap: 8px;
+}
+
+/* Selection feedback improvements */
+.selected-row {
+    background-color: #e3f2fd !important;
+    border-left: 3px solid #2196f3 !important;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentData = [];
+let selectedRows = [];
+let columns = [];
+let isProcessing = false;
+let allData = []; // Store complete dataset
+let filteredData = []; // Store filtered results
+let activeFilters = {}; // Store current filter values
+const MAX_DISPLAY_ROWS = 1000; // Initial display limit
+const CHUNK_SIZE = 500; // For progressive loading
+
+{% if existing_data %}
+currentData = {{ existing_data|tojson|safe }};
+columns = {{ existing_columns|tojson|safe }};
+{% endif %}
+
+// Session storage functions for persistence
+function saveSelectionToSession() {
+    if (selectedRows.length > 0) {
+        sessionStorage.setItem('selectedRows', JSON.stringify(selectedRows));
+        sessionStorage.setItem('selectionTimestamp', Date.now().toString());
+    } else {
+        sessionStorage.removeItem('selectedRows');
+        sessionStorage.removeItem('selectionTimestamp');
+    }
+}
+
+function loadSelectionFromSession() {
+    try {
+        const savedRows = sessionStorage.getItem('selectedRows');
+        const timestamp = sessionStorage.getItem('selectionTimestamp');
+
+        if (savedRows && timestamp) {
+            // Only restore if saved within the last 30 minutes
+            const age = Date.now() - parseInt(timestamp);
+            if (age < 30 * 60 * 1000) { // 30 minutes
+                const parsedRows = JSON.parse(savedRows);
+                if (Array.isArray(parsedRows) && parsedRows.length > 0) {
+                    selectedRows = parsedRows;
+                    restoreTableCheckboxes();
+                    updateSelectedDisplay();
+                    console.log(`Restored ${parsedRows.length} selected rows from previous session`);
+                }
+            } else {
+                // Clean up old data
+                sessionStorage.removeItem('selectedRows');
+                sessionStorage.removeItem('selectionTimestamp');
+            }
+        }
+    } catch (e) {
+        console.warn('Error loading selection from session:', e);
+        sessionStorage.removeItem('selectedRows');
+        sessionStorage.removeItem('selectionTimestamp');
+    }
+}
+
+function restoreTableCheckboxes() {
+    // Clear all checkboxes first
+    $('.row-checkbox').prop('checked', false).closest('tr').removeClass('selected-row');
+
+    // Check boxes for selected rows
+    selectedRows.forEach(selectedRow => {
+        $('.row-checkbox').each(function() {
+            const rowIndex = parseInt($(this).data('row'));
+            const tableRow = allData[rowIndex];
+            if (tableRow && JSON.stringify(tableRow) === JSON.stringify(selectedRow)) {
+                $(this).prop('checked', true).closest('tr').addClass('selected-row');
+            }
+        });
+    });
+}
+
+$(document).ready(function() {
+    {% if existing_data %}
+    displayDataOptimized(currentData, columns);
+    $('#filename-display').text('{{ existing_filename }}');
+    $('#data-section').show();
+    // Load previous selection when page loads (if data exists)
+    loadSelectionFromSession();
+    {% endif %}
+
+    // Real-time schedule name validation
+    let nameCheckTimeout;
+    $('#schedule-name').on('input', function() {
+        const name = $(this).val().trim();
+        const $feedback = $('#name-feedback');
+        const $createBtn = $('#create-schedule-btn');
+
+        // Clear previous timeout
+        clearTimeout(nameCheckTimeout);
+
+        if (name.length === 0) {
+            $feedback.removeClass('text-success text-danger').addClass('text-muted')
+                    .text('Enter a unique name for your schedule');
+            return;
+        }
+
+        if (name.length < 2) {
+            $feedback.removeClass('text-success text-muted').addClass('text-danger')
+                    .text('Name must be at least 2 characters');
+            return;
+        }
+
+        // Show checking status
+        $feedback.removeClass('text-success text-danger').addClass('text-muted')
+                .html('<i class="bi bi-hourglass me-1"></i>Checking availability...');
+
+        // Debounce the name check
+        nameCheckTimeout = setTimeout(function() {
+            $.ajax({
+                url: '/check_schedule_name',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({name: name}),
+                success: function(response) {
+                    if (response.available) {
+                        $feedback.removeClass('text-danger text-muted').addClass('text-success')
+                                .html('<i class="bi bi-check-circle me-1"></i>' + response.message);
+                    } else {
+                        $feedback.removeClass('text-success text-muted').addClass('text-danger')
+                                .html('<i class="bi bi-x-circle me-1"></i>' + response.message);
+                    }
+                },
+                error: function() {
+                    $feedback.removeClass('text-success text-muted').addClass('text-warning')
+                            .html('<i class="bi bi-exclamation-triangle me-1"></i>Could not check name availability');
+                }
+            });
+        }, 500); // Wait 500ms after user stops typing
+    });
+
+    $('#clear-data-btn').click(function() {
+        if (confirm('Clear current data? You will need to upload again.')) {
+            sessionStorage.removeItem('selectedRows');
+            sessionStorage.removeItem('selectionTimestamp');
+            showLoading();
+            $.post('/clear_session').done(() => location.reload());
+        }
+    });
+
+    $('#upload-form').on('submit', function(e) {
+        e.preventDefault();
+
+        if (isProcessing) return;
+        isProcessing = true;
+
+        const formData = new FormData();
+        formData.append('file', $('#file')[0].files[0]);
+
+        showLoading();
+
+        $.ajax({
+            url: '/upload',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 30000,
+            success: function(response) {
+                hideLoading();
+
+                if (response.success) {
+                    currentData = response.data;
+                    allData = response.data; // Store complete dataset
+                    columns = response.columns;
+                    displayDataOptimized(response.data, response.columns);
+                    $('#filename-display').text(response.filename);
+                    $('#data-section').show();
+
+                    // Show info about total rows
+                    if (response.data.length > MAX_DISPLAY_ROWS) {
+                        showRowLimitInfo(response.data.length);
+                    }
+
+                    selectedRows = [];
+                    updateSelectedDisplay();
+                } else {
+                    showError(response.error || 'Upload failed');
+                }
+            },
+            error: function(xhr) {
+                hideLoading();
+                const error = xhr.responseJSON?.error || 'Upload failed';
+                showError(error);
+            },
+            complete: function() {
+                isProcessing = false;
+            }
+        });
+    });
+
+    $(document).on('change', '.row-checkbox', function() {
+        const rowIndex = parseInt($(this).data('row'));
+        const isChecked = $(this).is(':checked');
+
+        // Use allData for row lookup to get the correct row
+        const row = allData[rowIndex];
+
+        if (isChecked) {
+            // Add to selected if not already there
+            const existingIndex = selectedRows.findIndex(r => JSON.stringify(r) === JSON.stringify(row));
+            if (existingIndex === -1) {
+                selectedRows.push(row);
+            }
+            $(this).closest('tr').addClass('selected-row');
+        } else {
+            // Remove from selected
+            selectedRows = selectedRows.filter(r => JSON.stringify(r) !== JSON.stringify(row));
+            $(this).closest('tr').removeClass('selected-row');
+        }
+
+        clearTimeout(window.updateTimeout);
+        window.updateTimeout = setTimeout(() => {
+            updateSelectedDisplay();
+            saveSelectionToSession(); // Save after each change
+        }, 100);
+    });
+
+    // Handle individual item removal from selected panel
+    $(document).on('click', '.remove-selected-item', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        const itemIndex = parseInt($(this).data('index'));
+        const rowToRemove = selectedRows[itemIndex];
+
+        // Remove from selectedRows
+        selectedRows.splice(itemIndex, 1);
+
+        // Find and uncheck the corresponding checkbox in the table
+        $('.row-checkbox').each(function() {
+            const rowIndex = parseInt($(this).data('row'));
+            const tableRow = allData[rowIndex];
+            if (JSON.stringify(tableRow) === JSON.stringify(rowToRemove)) {
+                $(this).prop('checked', false).closest('tr').removeClass('selected-row');
+            }
+        });
+
+        updateSelectedDisplay();
+        saveSelectionToSession(); // Save after removal
+    });
+
+    $('#toggle-filters').click(function() {
+        const $filtersDiv = $('#column-filters');
+        const $btn = $(this);
+
+        if ($filtersDiv.is(':visible')) {
+            $filtersDiv.slideUp(200);
+            $btn.html('<i class="bi bi-funnel"></i> Filters');
+        } else {
+            generateFilterInputs();
+            $filtersDiv.slideDown(200);
+            $btn.html('<i class="bi bi-funnel-fill"></i> Hide Filters');
+        }
+    });
+
+    $('#apply-filters').click(function() {
+        applyFilters();
+    });
+
+    $('#clear-filters').click(function() {
+        clearAllFilters();
+    });
+
+    $('#load-more').click(function() {
+        loadMoreRows();
+    });
+
+    $('#select-all').click(() => {
+        // Select all from the complete dataset, not just displayed rows
+        $('.row-checkbox').prop('checked', true);
+        selectedRows = [...allData]; // Select from complete data
+        $('.row-checkbox').closest('tr').addClass('selected-row');
+        updateSelectedDisplay();
+        saveSelectionToSession();
+
+        // Show confirmation if selecting many rows
+        if (allData.length > 500) {
+            alert(`Selected all ${allData.length} rows from your file (including those not currently displayed)`);
+        }
+    });
+
+    $('#clear-selection').click(() => {
+        $('.row-checkbox').prop('checked', false);
+        selectedRows = [];
+        $('.row-checkbox').closest('tr').removeClass('selected-row');
+        updateSelectedDisplay();
+        saveSelectionToSession(); // This will remove from session storage
+    });
+
+    $('#schedule-form').on('submit', function(e) {
+        e.preventDefault();
+
+        const scheduleName = $('#schedule-name').val().trim();
+        const description = $('#schedule-description').val().trim();
+
+        if (!scheduleName || selectedRows.length === 0) {
+            showError('Please enter a schedule name and select at least one row');
+            return;
+        }
+
+        // Check for minimum name length
+        if (scheduleName.length < 2) {
+            showError('Schedule name must be at least 2 characters long');
+            return;
+        }
+
+        const $btn = $('#create-schedule-btn');
+        $btn.prop('disabled', true).html('<i class="bi bi-hourglass me-1"></i>Creating...');
+
+        $.ajax({
+            url: '/create_schedule',
+            type: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                name: scheduleName,
+                description: description,
+                selected_rows: selectedRows
+            }),
+            success: function(response) {
+                if (response.success) {
+                    $('#schedule-name').val('');
+                    $('#schedule-description').val('');
+                    $('#clear-selection').click(); // This will clear session storage too
+
+                    if (confirm('Schedule created! View all schedules?')) {
+                        window.location.href = '/schedules';
+                    }
+                } else {
+                    showError(response.error || 'Creation failed');
+                }
+            },
+            error: function(xhr) {
+                let error = 'Failed to create schedule';
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    error = response.error || error;
+                } catch(e) {
+                    if (xhr.status === 400) {
+                        error = 'Invalid request - please check your input';
+                    }
+                }
+                showError(error);
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="bi bi-save me-1"></i>Create Schedule');
+            }
+        });
+    });
+});
+
+function displayDataOptimized(data, columns) {
+    allData = data; // Store complete dataset
+    filteredData = data; // Initially, filtered data is same as all data
+    currentData = data.slice(0, MAX_DISPLAY_ROWS); // Initial display data
+
+    let headerHtml = '<th style="width: 40px;"><input type="checkbox" id="header-checkbox"></th>';
+    columns.forEach(col => {
+        headerHtml += `<th>${escapeHtml(col)}</th>`;
+    });
+    $('#table-header').html(headerHtml);
+
+    // Clear existing table body
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+
+    // Render initial rows
+    renderRows(0, Math.min(MAX_DISPLAY_ROWS, data.length));
+
+    // Show info about data
+    updateRowInfo();
+
+    // Show load more button if needed
+    if (data.length > MAX_DISPLAY_ROWS) {
+        $('#load-more').show();
+    } else {
+        $('#load-more').hide();
+    }
+
+    $('#header-checkbox').off('change').on('change', function() {
+        $(this).is(':checked') ? $('#select-all').click() : $('#clear-selection').click();
+    });
+}
+
+function generateFilterInputs() {
+    const $container = $('#filter-inputs');
+    $container.empty();
+
+    columns.forEach(col => {
+        const colId = col.replace(/[^a-zA-Z0-9]/g, '_'); // Safe ID
+        const filterHtml = `
+            <div class="col-md-3 col-sm-4 col-6">
+                <label class="form-label small">${escapeHtml(col)}</label>
+                <div class="position-relative">
+                    <input type="text" class="form-control form-control-sm filter-input"
+                           id="filter_${colId}" data-column="${col}"
+                           placeholder="Search ${col}..." autocomplete="off">
+                    <div class="dropdown-menu position-absolute w-100"
+                         id="dropdown_${colId}"
+                         style="display: none; max-height: 200px; overflow-y: auto; z-index: 1050;">
+                    </div>
+                </div>
+            </div>`;
+        $container.append(filterHtml);
+    });
+
+    // Add autocomplete functionality
+    setupFilterAutocomplete();
+}
+
+function setupFilterAutocomplete() {
+    $('.filter-input').each(function() {
+        const $input = $(this);
+        const column = $input.data('column');
+        const colId = column.replace(/[^a-zA-Z0-9]/g, '_');
+        const $dropdown = $(`#dropdown_${colId}`);
+
+        // Get unique values for this column
+        const uniqueValues = [...new Set(
+            allData.map(row => (row[column] || '').toString().trim())
+                  .filter(val => val !== '')
+        )].sort();
+
+        $input.on('input focus', function() {
+            const query = $(this).val().toLowerCase().trim();
+
+            if (query.length === 0) {
+                $dropdown.hide();
+                return;
+            }
+
+            // Filter options based on input
+            const matchingOptions = uniqueValues.filter(value =>
+                value.toLowerCase().includes(query)
+            ).slice(0, 10); // Limit to 10 options
+
+            if (matchingOptions.length === 0) {
+                $dropdown.hide();
+                return;
+            }
+
+            // Build dropdown HTML
+            let optionsHtml = '';
+            matchingOptions.forEach(option => {
+                const highlightedOption = option.replace(
+                    new RegExp(`(${escapeHtml(query)})`, 'gi'),
+                    '<mark>$1</mark>'
+                );
+                optionsHtml += `
+                    <div class="dropdown-item small py-1 px-2"
+                         style="cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                         data-value="${escapeHtml(option)}">
+                        ${highlightedOption}
+                    </div>`;
+            });
+
+            $dropdown.html(optionsHtml).show();
+
+            // Handle option selection
+            $dropdown.find('.dropdown-item').off('click').on('click', function() {
+                const selectedValue = $(this).data('value');
+                $input.val(selectedValue);
+                $dropdown.hide();
+
+                // Trigger filter update
+                clearTimeout(window.filterTimeout);
+                window.filterTimeout = setTimeout(applyFilters, 100);
+            });
+        });
+
+        // Hide dropdown when clicking outside
+        $(document).on('click', function(e) {
+            if (!$(e.target).closest(`#filter_${colId}`).length &&
+                !$(e.target).closest(`#dropdown_${colId}`).length) {
+                $dropdown.hide();
+            }
+        });
+
+        // Handle keyboard navigation
+        $input.on('keydown', function(e) {
+            const $items = $dropdown.find('.dropdown-item');
+            const $active = $items.filter('.active');
+            let index = $items.index($active);
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                $items.removeClass('active');
+                index = (index + 1) % $items.length;
+                $items.eq(index).addClass('active');
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                $items.removeClass('active');
+                index = index <= 0 ? $items.length - 1 : index - 1;
+                $items.eq(index).addClass('active');
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const $activeItem = $items.filter('.active');
+                if ($activeItem.length) {
+                    $activeItem.click();
+                }
+            } else if (e.key === 'Escape') {
+                $dropdown.hide();
+            }
+        });
+
+        // Add active state styles
+        $(document).on('mouseenter', `#dropdown_${colId} .dropdown-item`, function() {
+            $(this).siblings().removeClass('active');
+            $(this).addClass('active');
+        });
+    });
+
+    // Add real-time filtering on input (with delay for autocomplete)
+    $('.filter-input').on('input', function() {
+        clearTimeout(window.filterTimeout);
+        window.filterTimeout = setTimeout(applyFilters, 500); // Increased delay for autocomplete
+    });
+}
+
+function applyFilters() {
+    // Collect filter values
+    activeFilters = {};
+    let hasFilters = false;
+
+    $('.filter-input').each(function() {
+        const value = $(this).val().trim().toLowerCase();
+        const column = $(this).data('column');
+        if (value) {
+            activeFilters[column] = value;
+            hasFilters = true;
+        }
+    });
+
+    if (!hasFilters) {
+        // No filters, show all data
+        filteredData = allData;
+    } else {
+        // Apply filters
+        filteredData = allData.filter(row => {
+            return Object.keys(activeFilters).every(column => {
+                const cellValue = (row[column] || '').toString().toLowerCase();
+                const filterValue = activeFilters[column];
+                return cellValue.includes(filterValue);
+            });
+        });
+    }
+
+    // Update display with filtered data
+    updateDisplayWithFilteredData();
+    updateFilterInfo();
+}
+
+function updateDisplayWithFilteredData() {
+    // Reset current data to filtered data
+    currentData = filteredData.slice(0, MAX_DISPLAY_ROWS);
+
+    // Clear and re-render table
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+
+    renderFilteredRows(0, Math.min(MAX_DISPLAY_ROWS, filteredData.length));
+
+    // Update controls
+    updateRowInfo();
+
+    if (filteredData.length > MAX_DISPLAY_ROWS) {
+        $('#load-more').show();
+    } else {
+        $('#load-more').hide();
+    }
+
+    // Clear selections as they may not be valid with filtered data
+    selectedRows = [];
+    updateSelectedDisplay();
+}
+
+function renderFilteredRows(startIndex, endIndex) {
+    const fragment = document.createDocumentFragment();
+    const tbody = document.getElementById('table-body');
+
+    for (let i = startIndex; i < endIndex && i < filteredData.length; i++) {
+        const row = filteredData[i];
+        // Find original index in allData for proper checkbox data-row
+        const originalIndex = allData.findIndex(r => JSON.stringify(r) === JSON.stringify(row));
+        const tr = document.createElement('tr');
+
+        let cellHtml = `<td><input type="checkbox" class="row-checkbox" data-row="${originalIndex}"></td>`;
+        columns.forEach(col => {
+            const value = String(row[col] || '');
+            const truncated = value.length > 40 ? value.substring(0, 40) + '...' : value;
+
+            // Highlight filtered text
+            let displayValue = escapeHtml(truncated);
+            if (activeFilters[col]) {
+                const regex = new RegExp(`(${escapeHtml(activeFilters[col])})`, 'gi');
+                displayValue = displayValue.replace(regex, '<mark>$1</mark>');
+            }
+
+            cellHtml += `<td title="${escapeHtml(value)}">${displayValue}</td>`;
+        });
+
+        tr.innerHTML = cellHtml;
+        fragment.appendChild(tr);
+    }
+
+    tbody.appendChild(fragment);
+
+    // Update currentData to reflect what's currently displayed from filtered data
+    currentData = filteredData.slice(0, endIndex);
+}
+
+function clearAllFilters() {
+    $('.filter-input').val('');
+    activeFilters = {};
+    filteredData = allData;
+    updateDisplayWithFilteredData();
+    updateFilterInfo();
+}
+
+function updateFilterInfo() {
+    const $info = $('#filter-info');
+    const filterCount = Object.keys(activeFilters).length;
+
+    if (filterCount === 0) {
+        $info.text('');
+    } else {
+        $info.text(`${filterCount} filter(s) active - showing ${filteredData.length} of ${allData.length} rows`);
+    }
+}
+
+function renderRows(startIndex, endIndex) {
+    const fragment = document.createDocumentFragment();
+    const tbody = document.getElementById('table-body');
+
+    for (let i = startIndex; i < endIndex && i < allData.length; i++) {
+        const row = allData[i];
+        const tr = document.createElement('tr');
+
+        let cellHtml = `<td><input type="checkbox" class="row-checkbox" data-row="${i}"></td>`;
+        columns.forEach(col => {
+            const value = String(row[col] || '');
+            const truncated = value.length > 40 ? value.substring(0, 40) + '...' : value;
+            cellHtml += `<td title="${escapeHtml(value)}">${escapeHtml(truncated)}</td>`;
+        });
+
+        tr.innerHTML = cellHtml;
+        fragment.appendChild(tr);
+    }
+
+    tbody.appendChild(fragment);
+
+    // Update currentData to reflect what's currently displayed
+    currentData = allData.slice(0, endIndex);
+}
+
+function loadMoreRows() {
+    const dataSource = Object.keys(activeFilters).length > 0 ? filteredData : allData;
+    const currentDisplayed = currentData.length;
+    const newEnd = Math.min(currentDisplayed + CHUNK_SIZE, dataSource.length);
+
+    $('#load-more').prop('disabled', true).html('<i class="bi bi-hourglass"></i> Loading...');
+
+    // Use setTimeout to prevent UI blocking
+    setTimeout(() => {
+        if (Object.keys(activeFilters).length > 0) {
+            renderFilteredRows(currentDisplayed, newEnd);
+        } else {
+            renderRows(currentDisplayed, newEnd);
+        }
+
+        $('#load-more').prop('disabled', false).html('<i class="bi bi-plus-circle"></i> Load More');
+
+        // Hide button if all rows are loaded
+        if (newEnd >= dataSource.length) {
+            $('#load-more').hide();
+        }
+
+        updateRowInfo();
+    }, 100);
+}
+
+function updateRowInfo() {
+    const dataSource = Object.keys(activeFilters).length > 0 ? filteredData : allData;
+    const displayed = Math.min(currentData.length, dataSource.length);
+    const total = dataSource.length;
+
+    if (Object.keys(activeFilters).length > 0) {
+        if (total > displayed) {
+            $('#row-info').text(`Showing ${displayed} of ${total} filtered rows (${allData.length} total)`);
+        } else {
+            $('#row-info').text(`All ${total} filtered rows displayed (${allData.length} total)`);
+        }
+    } else {
+        if (total > displayed) {
+            $('#row-info').text(`Showing ${displayed} of ${total} rows`);
+        } else {
+            $('#row-info').text(`All ${total} rows displayed`);
+        }
+    }
+}
+
+function showRowLimitInfo(totalRows) {
+    const message = `Your file has ${totalRows} rows. Showing first ${MAX_DISPLAY_ROWS} for performance. Use "Load More" to see additional rows, or "Select All" to select all ${totalRows} rows.`;
+
+    // Show as a dismissible alert
+    const alertHtml = `
+        <div class="alert alert-info alert-dismissible fade show mt-2" role="alert">
+            <i class="bi bi-info-circle me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>`;
+
+    $('#data-section .col-9 .card-body').prepend(alertHtml);
+}
+
+function updateSelectedDisplay() {
+    $('#selection-info').text(`${selectedRows.length} rows selected`);
+    $('#selected-count').text(selectedRows.length);
+    $('#create-schedule-btn').prop('disabled', selectedRows.length === 0);
+
+    const $container = $('#selected-items');
+
+    if (selectedRows.length === 0) {
+        $container.html('<p class="text-muted text-center mb-0 small"><i class="bi bi-arrow-left me-1"></i>Select rows from the table</p>');
+        return;
+    }
+
+    const displayItems = selectedRows.slice(0, 20);
+    const hasMore = selectedRows.length > 20;
+
+    let itemsHtml = '';
+    displayItems.forEach((row, index) => {
+        let displayText = getRowDisplayText(row);
+        itemsHtml += `
+            <div class="schedule-item d-flex justify-content-between align-items-start">
+                <div class="flex-grow-1">
+                    <small class="text-muted">#${index + 1}</small>
+                    <div class="fw-medium small">${escapeHtml(displayText)}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger remove-selected-item ms-2 p-1"
+                        data-index="${index}" title="Remove this item" style="font-size: 0.7rem; line-height: 1;">
+                    <i class="bi bi-x"></i>
+                </button>
+            </div>`;
+    });
+
+    if (hasMore) {
+        itemsHtml += `<div class="text-center text-muted mt-2"><small>... and ${selectedRows.length - 20} more items</small></div>`;
+    }
+
+    $container.html(itemsHtml);
+}
+
+function getRowDisplayText(row) {
+    const keyFields = ['Kunde', 'Messstelle', 'Parameter', 'Häufigkeit'];
+    let displayText = '';
+
+    for (const field of keyFields) {
+        const value = row[field] || '';
+        if (value && value.toString().trim()) {
+            if (displayText) displayText += ' | ';
+            displayText += value.toString().substring(0, 25);
+            if (displayText.length > 80) break;
+        }
+    }
+
+    if (!displayText) {
+        const keys = Object.keys(row).slice(0, 2);
+        for (const key of keys) {
+            const value = row[key];
+            if (value && value.toString().trim()) {
+                if (displayText) displayText += ' | ';
+                displayText += `${key}: ${value.toString().substring(0, 15)}`;
+            }
+        }
+    }
+
+    return displayText || 'Row data';
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function showLoading() {
+    $('#loading').addClass('show');
+    $('#upload-section button').prop('disabled', true);
+}
+
+function hideLoading() {
+    $('#loading').removeClass('show');
+    $('#upload-section button').prop('disabled', false);
+}
+
+function showError(message) {
+    alert('Error: ' + message);
+}
+</script>
+{% endblock %}
